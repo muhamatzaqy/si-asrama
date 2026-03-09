@@ -1,7 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency } from "@/lib/utils";
-import type { PembayaranSpp } from "@/types/database";
+import type { PembayaranSpp, Profile } from "@/types/database";
 import { CreditCard, ExternalLink } from "lucide-react";
+import { redirect } from "next/navigation";
+import { KeuanganUploadButton } from "./upload-button";
 
 const statusBadge: Record<string, string> = {
   belum_bayar: "bg-red-100 text-red-700",
@@ -18,12 +20,37 @@ const statusLabel: Record<string, string> = {
 export default async function KeuanganPage() {
   const supabase = await createClient();
 
-  const { data } = await supabase
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) redirect("/login");
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+
+  if (!profile) redirect("/login");
+  const userProfile = profile as Profile;
+  const isMahasiswa = userProfile.role === "mahasiswa";
+
+  let query = supabase
     .from("pembayaran_spp")
     .select("*, profiles!pembayaran_spp_mahasiswa_id_fkey(nama, nim)")
     .order("created_at", { ascending: false });
 
-  const payments = (data as (PembayaranSpp & { profiles: { nama: string; nim: string } | null })[] | null) ?? [];
+  if (isMahasiswa) {
+    query = query.eq("mahasiswa_id", user.id);
+  }
+
+  const { data } = await query;
+
+  const payments =
+    (data as
+      | (PembayaranSpp & { profiles: { nama: string; nim: string } | null })[]
+      | null) ?? [];
 
   return (
     <div>
@@ -31,7 +58,7 @@ export default async function KeuanganPage() {
       <div className="mb-8 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">
-            Manajemen Keuangan SPP
+            {isMahasiswa ? "Status Keuangan SPP" : "Manajemen Keuangan SPP"}
           </h1>
           <p className="mt-1 text-sm text-gray-500">
             {payments.length} data pembayaran
@@ -56,7 +83,9 @@ export default async function KeuanganPage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wider text-gray-500">
                 <tr>
-                  <th className="px-5 py-3 font-medium">Mahasiswa</th>
+                  {!isMahasiswa && (
+                    <th className="px-5 py-3 font-medium">Mahasiswa</th>
+                  )}
                   <th className="px-5 py-3 font-medium">Semester</th>
                   <th className="px-5 py-3 font-medium">Nominal</th>
                   <th className="px-5 py-3 font-medium">Status</th>
@@ -69,14 +98,16 @@ export default async function KeuanganPage() {
                     key={payment.id}
                     className="transition hover:bg-gray-50"
                   >
-                    <td className="whitespace-nowrap px-5 py-3">
-                      <p className="font-medium text-gray-900">
-                        {payment.profiles?.nama ?? "—"}
-                      </p>
-                      <p className="text-xs text-gray-400">
-                        {payment.profiles?.nim ?? "—"}
-                      </p>
-                    </td>
+                    {!isMahasiswa && (
+                      <td className="whitespace-nowrap px-5 py-3">
+                        <p className="font-medium text-gray-900">
+                          {payment.profiles?.nama ?? "—"}
+                        </p>
+                        <p className="text-xs text-gray-400">
+                          {payment.profiles?.nim ?? "—"}
+                        </p>
+                      </td>
+                    )}
                     <td className="whitespace-nowrap px-5 py-3 text-gray-600">
                       {payment.semester}
                     </td>
@@ -101,6 +132,8 @@ export default async function KeuanganPage() {
                           <ExternalLink className="h-3.5 w-3.5" />
                           Lihat
                         </a>
+                      ) : isMahasiswa && payment.status === "belum_bayar" ? (
+                        <KeuanganUploadButton paymentId={payment.id} />
                       ) : (
                         <span className="text-xs text-gray-400">—</span>
                       )}
