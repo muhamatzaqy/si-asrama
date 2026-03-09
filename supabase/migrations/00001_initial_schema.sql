@@ -152,55 +152,109 @@ alter table public.perizinan       enable row level security;
 alter table public.pembayaran_spp  enable row level security;
 alter table public.pelanggaran     enable row level security;
 
--- Basic policies: allow all operations for authenticated users
+-- Helper: check if the current user has a specific role
+create or replace function public.get_user_role()
+returns text
+language sql
+security definer
+stable
+as $$
+  select role from public.profiles where id = auth.uid();
+$$;
+
+-- ---- PROFILES ----
 create policy "Authenticated users can read profiles"
   on public.profiles for select
   to authenticated using (true);
 
-create policy "Authenticated users can insert own profile"
+create policy "Users can insert own profile"
   on public.profiles for insert
   to authenticated with check (auth.uid() = id);
 
-create policy "Authenticated users can update own profile"
+create policy "Users can update own profile"
   on public.profiles for update
   to authenticated using (auth.uid() = id);
 
+-- ---- JADWAL KEGIATAN ----
 create policy "Authenticated users can read jadwal_kegiatan"
   on public.jadwal_kegiatan for select
   to authenticated using (true);
 
-create policy "Authenticated users can manage jadwal_kegiatan"
-  on public.jadwal_kegiatan for all
-  to authenticated using (true) with check (true);
+create policy "Pengelola and pengurus can insert jadwal_kegiatan"
+  on public.jadwal_kegiatan for insert
+  to authenticated with check (public.get_user_role() in ('pengelola', 'pengurus'));
 
-create policy "Authenticated users can read presensi"
+create policy "Pengelola and pengurus can update jadwal_kegiatan"
+  on public.jadwal_kegiatan for update
+  to authenticated using (public.get_user_role() in ('pengelola', 'pengurus'));
+
+create policy "Pengelola can delete jadwal_kegiatan"
+  on public.jadwal_kegiatan for delete
+  to authenticated using (public.get_user_role() = 'pengelola');
+
+-- ---- PRESENSI ----
+create policy "Pengelola can read all presensi"
   on public.presensi for select
-  to authenticated using (true);
+  to authenticated using (
+    public.get_user_role() in ('pengelola', 'pengurus')
+    or mahasiswa_id = auth.uid()
+  );
 
-create policy "Authenticated users can manage presensi"
-  on public.presensi for all
-  to authenticated using (true) with check (true);
+create policy "Mahasiswa can insert own presensi"
+  on public.presensi for insert
+  to authenticated with check (mahasiswa_id = auth.uid());
 
-create policy "Authenticated users can read perizinan"
+create policy "Pengelola can update any presensi"
+  on public.presensi for update
+  to authenticated using (public.get_user_role() = 'pengelola');
+
+-- ---- PERIZINAN ----
+create policy "Users can read own or admins read all perizinan"
   on public.perizinan for select
-  to authenticated using (true);
+  to authenticated using (
+    public.get_user_role() = 'pengelola'
+    or mahasiswa_id = auth.uid()
+  );
 
-create policy "Authenticated users can manage perizinan"
-  on public.perizinan for all
-  to authenticated using (true) with check (true);
+create policy "Mahasiswa can insert own perizinan"
+  on public.perizinan for insert
+  to authenticated with check (mahasiswa_id = auth.uid());
 
-create policy "Authenticated users can read pembayaran_spp"
+create policy "Pengelola can update perizinan"
+  on public.perizinan for update
+  to authenticated using (public.get_user_role() = 'pengelola');
+
+-- ---- PEMBAYARAN SPP ----
+create policy "Users can read own or admins read all pembayaran_spp"
   on public.pembayaran_spp for select
-  to authenticated using (true);
+  to authenticated using (
+    public.get_user_role() = 'pengelola'
+    or mahasiswa_id = auth.uid()
+  );
 
-create policy "Authenticated users can manage pembayaran_spp"
-  on public.pembayaran_spp for all
-  to authenticated using (true) with check (true);
+create policy "Pengelola can insert pembayaran_spp"
+  on public.pembayaran_spp for insert
+  to authenticated with check (public.get_user_role() = 'pengelola');
 
-create policy "Authenticated users can read pelanggaran"
+create policy "Users can update own or admins update all pembayaran_spp"
+  on public.pembayaran_spp for update
+  to authenticated using (
+    public.get_user_role() = 'pengelola'
+    or mahasiswa_id = auth.uid()
+  );
+
+-- ---- PELANGGARAN ----
+create policy "Users can read own or staff read all pelanggaran"
   on public.pelanggaran for select
-  to authenticated using (true);
+  to authenticated using (
+    public.get_user_role() in ('pengelola', 'pengurus')
+    or mahasiswa_id = auth.uid()
+  );
 
-create policy "Authenticated users can manage pelanggaran"
-  on public.pelanggaran for all
-  to authenticated using (true) with check (true);
+create policy "Pengurus and pengelola can insert pelanggaran"
+  on public.pelanggaran for insert
+  to authenticated with check (public.get_user_role() in ('pengelola', 'pengurus'));
+
+create policy "Pengurus and pengelola can update pelanggaran"
+  on public.pelanggaran for update
+  to authenticated using (public.get_user_role() in ('pengelola', 'pengurus'));

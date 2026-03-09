@@ -249,13 +249,13 @@ export default function AbsensiPage() {
 
       {/* Feedback messages */}
       {error && (
-        <div role="alert" className="mb-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div role="alert" aria-live="assertive" className="mb-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           <XCircle className="h-4 w-4 shrink-0" />
           {error}
         </div>
       )}
       {success && (
-        <div role="alert" className="mb-4 flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+        <div role="alert" aria-live="polite" className="mb-4 flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
           <CheckCircle className="h-4 w-4 shrink-0" />
           {success}
         </div>
@@ -312,6 +312,7 @@ export default function AbsensiPage() {
                           autoPlay
                           playsInline
                           muted
+                          aria-label="Preview kamera untuk absensi"
                           className="w-full"
                         />
                       </div>
