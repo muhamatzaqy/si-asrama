@@ -129,7 +129,7 @@ export default function AbsensiPage() {
       const message =
         err instanceof Error ? err.message : "Terjadi kesalahan";
       setError(
-        "Tidak dapat mengakses kamera. " + message
+        `Tidak dapat mengakses kamera: ${message}`
       );
     }
   }
@@ -159,9 +159,9 @@ export default function AbsensiPage() {
       navigator.geolocation.getCurrentPosition(
         (pos) =>
           setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-        () =>
+        (geoError) =>
           setError(
-            "Tidak dapat mengakses lokasi. Pastikan izin GPS telah diberikan."
+            `Tidak dapat mengakses lokasi: ${geoError.message}. Pastikan izin GPS telah diberikan.`
           )
       );
     }

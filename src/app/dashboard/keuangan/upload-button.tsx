@@ -9,12 +9,14 @@ export function KeuanganUploadButton({ paymentId }: { paymentId: string }) {
   const supabase = createClient();
   const router = useRouter();
   const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setUploading(true);
+    setError(null);
     try {
       const {
         data: { user },
@@ -27,7 +29,7 @@ export function KeuanganUploadButton({ paymentId }: { paymentId: string }) {
         .upload(fileName, file);
 
       if (uploadError) {
-        alert("Gagal mengunggah file: " + uploadError.message);
+        setError(`Gagal mengunggah file: ${uploadError.message}`);
         return;
       }
 
@@ -44,7 +46,7 @@ export function KeuanganUploadButton({ paymentId }: { paymentId: string }) {
         .eq("id", paymentId);
 
       if (updateError) {
-        alert("Gagal memperbarui data: " + updateError.message);
+        setError(`Gagal memperbarui data: ${updateError.message}`);
         return;
       }
 
@@ -55,20 +57,25 @@ export function KeuanganUploadButton({ paymentId }: { paymentId: string }) {
   }
 
   return (
-    <label className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-500">
-      {uploading ? (
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-      ) : (
-        <Upload className="h-3.5 w-3.5" />
+    <div className="inline-flex flex-col">
+      <label className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-500">
+        {uploading ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <Upload className="h-3.5 w-3.5" />
+        )}
+        {uploading ? "Mengunggah..." : "Upload Bukti"}
+        <input
+          type="file"
+          accept="image/*"
+          onChange={handleUpload}
+          disabled={uploading}
+          className="hidden"
+        />
+      </label>
+      {error && (
+        <span role="alert" className="mt-1 text-xs text-red-600">{error}</span>
       )}
-      {uploading ? "Mengunggah..." : "Upload Bukti"}
-      <input
-        type="file"
-        accept="image/*"
-        onChange={handleUpload}
-        disabled={uploading}
-        className="hidden"
-      />
-    </label>
+    </div>
   );
 }
